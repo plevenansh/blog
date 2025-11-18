@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Score Scraper - WebSocket Client</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .status.connected {
+            background: #10b981;
+            color: white;
+        }
+
+        .status.disconnected {
+            background: #ef4444;
+            color: white;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card h3 {
+            font-size: 0.9rem;
+            color: #64748b;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #1e293b;
+        }
+
+        .matches {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .match-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        .match-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .match-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .sport-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .sport-cricket { background: #fef3c7; color: #92400e; }
+        .sport-football { background: #dbeafe; color: #1e40af; }
+        .sport-basketball { background: #fce7f3; color: #9f1239; }
+        .sport-tennis { background: #dcfce7; color: #166534; }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-live {
+            background: #10b981;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .status-completed { background: #94a3b8; color: white; }
+        .status-upcoming { background: #f59e0b; color: white; }
+
+        .teams {
+            margin-bottom: 15px;
+        }
+
+        .team {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 1.1rem;
+        }
+
+        .team-name {
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .score {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .match-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #64748b;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .no-matches {
+            text-align: center;
+            color: white;
+            font-size: 1.2rem;
+            padding: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏆 Live Score Scraper</h1>
+            <p>Real-time sports scores via WebSocket</p>
+            <div id="status" class="status disconnected">Disconnected</div>
+        </header>
+
+        <div class="stats">
+            <div class="stat-card">
+                <h3>Total Matches</h3>
+                <div class="value" id="total-matches">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Live Matches</h3>
+                <div class="value" id="live-matches">0</div>
+            </div>
+            <div class="stat-card">
+                <h3>Last Updated</h3>
+                <div class="value" id="last-updated" style="font-size: 1.2rem;">--:--</div>
+            </div>
+        </div>
+
+        <div id="matches" class="matches">
+            <div class="no-matches">Connecting to server...</div>
+        </div>
+    </div>
+
+    <script>
+        let ws;
+        const statusEl = document.getElementById('status');
+        const matchesEl = document.getElementById('matches');
+        const totalMatchesEl = document.getElementById('total-matches');
+        const liveMatchesEl = document.getElementById('live-matches');
+        const lastUpdatedEl = document.getElementById('last-updated');
+
+        function connect() {
+            ws = new WebSocket('ws://localhost:3000');
+
+            ws.onopen = () => {
+                console.log('Connected to WebSocket');
+                statusEl.textContent = 'Connected';
+                statusEl.className = 'status connected';
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                console.log('Received:', data);
+
+                if (data.type === 'initial' || data.type === 'update') {
+                    updateMatches(data.matches, data.timestamp);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onclose = () => {
+                console.log('Disconnected from WebSocket');
+                statusEl.textContent = 'Disconnected';
+                statusEl.className = 'status disconnected';
+
+                // Reconnect after 3 seconds
+                setTimeout(connect, 3000);
+            };
+        }
+
+        function updateMatches(matches, timestamp) {
+            totalMatchesEl.textContent = matches.length;
+            liveMatchesEl.textContent = matches.filter(m => m.status === 'live').length;
+            lastUpdatedEl.textContent = new Date(timestamp).toLocaleTimeString();
+
+            if (matches.length === 0) {
+                matchesEl.innerHTML = '<div class="no-matches">No matches available</div>';
+                return;
+            }
+
+            matchesEl.innerHTML = matches.map(match => `
+                <div class="match-card">
+                    <div class="match-header">
+                        <span class="sport-badge sport-${match.sport}">${match.sport}</span>
+                        <span class="status-badge status-${match.status}">${match.status}</span>
+                    </div>
+                    <div class="teams">
+                        <div class="team">
+                            <span class="team-name">${match.homeTeam}</span>
+                            <span class="score">${match.homeScore}</span>
+                        </div>
+                        <div class="team">
+                            <span class="team-name">${match.awayTeam}</span>
+                            <span class="score">${match.awayScore}</span>
+                        </div>
+                    </div>
+                    <div class="match-footer">
+                        <span>${match.league}</span>
+                        <span>${match.currentTime || ''}</span>
+                        <span>📡 ${match.source}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Connect on page load
+        connect();
+
+        // Send ping every 30 seconds to keep connection alive
+        setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'ping' }));
+            }
+        }, 30000);
+    </script>
+</body>
+</html>

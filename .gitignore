@@ -1,12 +1,5 @@
-node_modules
-.next
-dist
-.vercel
+node_modules/
+dist/
 .env
-.output
-.env.local
-.pnpm-debug.log
-TODO
-.env*.local
-fonts/*
-!fonts/init.mjs
+*.log
+.DS_Store
