@@ -1,5 +1,7 @@
 import { ESPNScraper } from './espn';
 import { CricbuzzScraper } from './cricbuzz';
+import { TheSportsDBScraper } from './thesportsdb';
+import { FlashScoreScraper } from './flashscore';
 import { Match, ScraperResult } from '../types/score';
 import { Logger } from '../utils/logger';
 import { redis, CACHE_KEYS, CACHE_TTL } from '../config/redis';
@@ -8,6 +10,8 @@ export class ScraperOrchestrator {
   private scrapers = [
     new ESPNScraper(),
     new CricbuzzScraper(),
+    new TheSportsDBScraper(),
+    new FlashScoreScraper(),
   ];
 
   private allMatches: Match[] = [];

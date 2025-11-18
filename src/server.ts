@@ -25,6 +25,9 @@ export class ScoreServer {
     this.app.use(cors());
     this.app.use(express.json());
 
+    // Serve static files from public directory
+    this.app.use(express.static('public'));
+
     // Request logging
     this.app.use((req, res, next) => {
       Logger.info(`${req.method} ${req.path}`);
